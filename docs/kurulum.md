@@ -11,10 +11,10 @@ ister ve bilgisayarına ulaşamaz.
 
 **Süre:** Yaklaşık 20 dakika. **Gerekenler:** İnternet, Node.js 22 ve bu repo.
 
-Bütün komutlar `backend/` klasöründe çalıştırılır:
+Bütün komutlar `lora-water-backend` klasöründe çalıştırılır:
 
 ```bash
-cd backend
+cd lora-water-backend
 ```
 
 ---
@@ -92,6 +92,28 @@ npx supabase functions deploy ingest-tank --no-verify-jwt
 (Adım 6).
 
 ✅ **Kontrol:** Panelde **Edge Functions** altında `ingest-tank` görünür.
+
+---
+
+## Sonraki güncellemeler: GitHub entegrasyonu (isteğe bağlı)
+
+**Ne:** Adım 3 ve 4'ü bir kez CLI ile yaptıktan sonra, sonraki değişikliklerin `main`'e her push'ta kendiliğinden
+yüklenmesi.
+
+1. Bu repoyu GitHub'a **private** olarak gönder.
+2. Panelde **Project Settings → Integrations → GitHub** sayfasında repoyu bağla:
+
+   | Alan | Değer |
+   |---|---|
+   | Working directory | `.` |
+   | Production branch | `main` |
+   | Deploy to production | Açık |
+
+Bundan sonra `main`'e gelen yeni migration'lar uygulanır ve Edge Function'lar yeniden yüklenir. İkisinin
+`verify_jwt = false` ayarı `supabase/config.toml` dosyasından gelir.
+
+> Otomatik **olmayanlar**: `seed.sql` (production'a uygulanmaz), sırlar (`WEBHOOK_SECRET`), kullanıcılar, roller ve
+> `lwm_...` anahtarları. Bunlar her zaman Adım 5-6'daki gibi elle yapılır.
 
 ---
 

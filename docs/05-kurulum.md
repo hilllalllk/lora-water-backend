@@ -23,10 +23,15 @@ cd lora-water-management
 ## 1. Supabase projesi
 
 1. Supabase'de **New project** oluşturun. Plan: **Free**. Bölge: **Central EU (Frankfurt)**, `eu-central-1`.
-2. **SQL Editor**'de migration dosyalarını **sırayla** çalıştırın (her birinin tamamını yapıştırıp **Run**):
-   1. [`backend/supabase/migrations/20261014000000_init.sql`](../supabase/migrations/20261014000000_init.sql): tablolar, tetikleyiciler, RLS, Realtime
-   2. [`backend/supabase/migrations/20261018000000_roles_alarms.sql`](../supabase/migrations/20261018000000_roles_alarms.sql): roller, eşikler, alarmlar, push token'ları, pg_cron görevi
-3. Aynı yerde [`backend/supabase/seed.sql`](../supabase/seed.sql) dosyasını çalıştırın (üç örnek cihaz ve eşikleri: `node-1001`, `node-1002`, `node-1003`).
+2. [`supabase/migrations/`](../supabase/migrations/) klasöründeki **13 migration dosyasının hepsini** Supabase CLI ile sırayla yükleyin (adım adım: [kurulum.md, Adım 3](kurulum.md#adım-3-veritabanını-yüklemek)):
+
+   ```bash
+   npx supabase link --project-ref <project-ref>
+   npx supabase db push --include-seed
+   ```
+
+   SQL Editor'e dosya dosya yapıştırmayın: bir dosya atlanırsa gateway ve uygulama çalışmaz. Alternatif olarak GitHub entegrasyonu da kullanılabilir (bkz. [README › Deploying](../README.md#deploying)).
+3. `--include-seed`, [`supabase/seed.sql`](../supabase/seed.sql) dosyasını da yükler: üç örnek cihaz (`node-1001`, `node-1002`, `node-1003`), metin cihazı `DEPO_01` ve eşikleri.
 4. **Authentication → Users → Add user** ile iki kullanıcı oluşturun:
    - Kendi kullanıcınız (mobil uygulamaya bununla gireceksiniz)
    - Gateway kullanıcısı, ör. `gateway@ornek.com` (güçlü bir şifre; bu bilgiler §4.4'te `secrets.h` dosyasına yazılacak)
@@ -54,10 +59,10 @@ cd lora-water-management
 
 ## 2. Alarm bildirimleri (Edge Function + webhook)
 
-Ayrıntı: [`backend/README.md`](../README.md#push-notifications). Komutlar `backend/` klasöründen çalıştırılır; Supabase CLI `npx` ile kurulumsuz kullanılır.
+Ayrıntı: [`README.md`](../README.md#push-notifications). Komutlar repo kökünden (`lora-water-backend/`) çalıştırılır; Supabase CLI `npx` ile kurulumsuz kullanılır.
 
 ```bash
-cd backend
+cd lora-water-backend
 npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase functions deploy send-alert-push --no-verify-jwt
@@ -166,7 +171,7 @@ Gateway açılışta saati NTP ile ayarlar (ağ UDP 123'e izin vermeli), sonra T
 
 Mevcut verici `DEPO_01,75,KAPALI` gönderir ve değişmez (ADR-0011 (`lora-water-management` → `docs/adr/0011-metin-protokolu-ingest-tank.md`), 03 §10 (`lora-water-hardware` → `docs/03-protokol.md`)). Gateway kablolaması da aynı kalır: E32 TXD → GPIO16, E32 RXD → GPIO17, M0 ve M1 → GND, AUX boş.
 
-1. **Supabase.** Migration'lar §1'deki gibi yüklenmiş olmalı. Komutlar `backend/` klasöründen çalıştırılır.
+1. **Supabase.** Migration'lar §1'deki gibi yüklenmiş olmalı. Komutlar `lora-water-backend` repo kökünden çalıştırılır.
 
    ```bash
    npx supabase functions deploy ingest-tank --no-verify-jwt
@@ -267,7 +272,7 @@ Proje Windows'ta aynı adımlarla çalışır. Farklar:
 | Expo | Telefon bilgisayara ulaşamıyorsa (kampüs/şirket ağı, güvenlik duvarı) `npx expo start --tunnel`; Windows Güvenlik Duvarı sorunca Node.js'e izin verin |
 | iOS | Windows'ta iOS simülatörü yok; gerçek iPhone'da Expo Go kullanılır. Android için gerçek telefon veya Android Studio emülatörü |
 | APK | EAS Build bulutta çalıştığı için Windows'tan da üretilir |
-| Bash betikleri | `bash scripts/github-issues.sh` ve `bash backend/supabase/tests/run.sh` Git Bash'ten çalıştırılır |
+| Bash betikleri | `bash scripts/github-issues.sh` ve `bash supabase/tests/run.sh` Git Bash'ten çalıştırılır |
 | Modbus simülatörü | ModRSsim2 veya Modbus Slave; USB-RS485 çevirici bir `COM` portu olarak görünür |
 
 ## 7. Sorun giderme
@@ -297,8 +302,8 @@ Proje Windows'ta aynı adımlarla çalışır. Farklar:
 | Protokol + Modbus (C++, 27 test) | `cd firmware && pio test -e native` | PlatformIO |
 | Firmware derlemesi | `cd firmware && pio run -e node -e node2 -e node-modbus -e gateway` | PlatformIO, `include/secrets.h` |
 | Araçlar (TypeScript, 19 test) | `cd tools && npm ci && npm test` | Node.js 22 |
-| Veritabanı (2 dosya, 35 kontrol) | `bash backend/supabase/tests/run.sh` | PostgreSQL (`PGHOST`, `PGUSER`, `PGPASSWORD`) |
-| Edge Function tip kontrolü | `deno check backend/supabase/functions/*/index.ts` | Deno |
+| Veritabanı (6 dosya) | `bash supabase/tests/run.sh` | PostgreSQL (`PGHOST`, `PGUSER`, `PGPASSWORD`) |
+| Edge Function tip kontrolü | `deno check supabase/functions/*/index.ts` | Deno |
 | Mobil tip kontrolü | `cd mobile && npm run typecheck` | Node.js 22 |
 
 GitHub'a her gönderimde bu testler CI (`lora-water-management` → `.github/workflows/ci.yml`) ile çalışır (firmware, tools, database, edge-functions, mobile).

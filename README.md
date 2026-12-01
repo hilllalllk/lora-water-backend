@@ -10,16 +10,41 @@ supabase/
 │   ├── 20261101000000_command_expired_status.sql  # 'expired' status (own transaction)
 │   ├── 20261101000100_command_lifecycle.sql       # validation, expiry, state machine, claim
 │   ├── 20261101000200_telemetry_ingest.sql        # idempotent batch ingest, late rows
-│   └── 20261101000300_read_models.sql             # hourly rollup, chart series, overview
-├── functions/send-alert-push/index.ts   # Edge Function: alert -> Expo push notification
+│   ├── 20261101000300_read_models.sql             # hourly rollup, chart series, overview
+│   ├── 20261102000000_telemetry_freshness.sql     # last_telemetry_at, heartbeat vs. data
+│   ├── 20261102000100_command_lease.sql           # leased commands, idempotent reports
+│   ├── 20261102000200_gateway_sync.sql            # gateway_sync(): one call per gateway cycle
+│   ├── 20261102000300_alert_robustness.sql        # hysteresis, suppression, push outbox and retries
+│   ├── 20261102000400_read_models_v2.sql          # device_overview v2, system_health()
+│   ├── 20261102000500_mobile_design_fields.sql    # fields the mobile design needs
+│   └── 20261103000000_text_ingest.sql             # text protocol devices, ingest tokens
+├── functions/
+│   ├── ingest-tank/                     # Edge Function: text protocol gateways (DEPO_01,75,KAPALI)
+│   └── send-alert-push/                 # Edge Function: alert -> Expo push notification
+├── config.toml                          # local Supabase; verify_jwt = false for both functions
 ├── seed.sql                             # sample devices and thresholds
 └── tests/
     ├── supabase_stub.sql                # emulates Supabase's auth schema on plain PostgreSQL (TEST ONLY)
     ├── rls_test.sql                     # permission and trigger tests (init schema)
     ├── roles_alarms_test.sql            # roles, thresholds, alerts, push token tests
     ├── lifecycle_test.sql               # command lifecycle, ingest, read models
+    ├── robustness_test.sql              # leases, gateway_sync, alert storms, push outbox
+    ├── mobile_fields_test.sql           # mobile design fields
+    ├── text_ingest_test.sql             # ingest tokens, text devices
     └── run.sh                           # runs the tests
 ```
+
+## Deploying
+
+Two ways, both read the same `supabase/` folder (step by step in Turkish: [docs/kurulum.md](docs/kurulum.md)):
+
+- **Supabase CLI** (recommended for the first deploy, errors show in the terminal):
+  `npx supabase link --project-ref <ref>`, `npx supabase db push`, `npx supabase functions deploy ingest-tank`.
+- **GitHub integration** (Project Settings > Integrations > GitHub, working directory `.`, production branch `main`,
+  "Deploy to production" on): every push to `main` applies new migrations and deploys the Edge Functions.
+  `seed.sql` is not applied to production; secrets, users, roles and ingest tokens are always set by hand.
+
+`verify_jwt = false` for both functions comes from `config.toml`, so it holds for either way.
 
 ## Tables
 
@@ -99,7 +124,7 @@ Alerts open when a value crosses its threshold and resolve only after it is back
 
 New alerts are pushed to phones by the Edge Function `send-alert-push`, triggered by a Database Webhook.
 
-1. Deploy the function (Supabase CLI, from `backend/`):
+1. Deploy the function (Supabase CLI, from the repository root):
 
    ```bash
    supabase login
@@ -138,7 +163,7 @@ The function reads all `push_tokens` with the service role, sends to the Expo pu
 
 ```bash
 # Against a local PostgreSQL (PGHOST, PGUSER, PGPASSWORD must be set)
-bash backend/supabase/tests/run.sh
+bash supabase/tests/run.sh
 ```
 
 `run.sh` creates a fresh database per test file, applies the stub and all migrations in order, then runs the test. pg_cron is not needed locally (the migration skips the schedule with a notice).
